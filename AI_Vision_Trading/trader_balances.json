@@ -1,0 +1,23 @@
+{
+  "gpt-4o-mini": {
+    "balance": 100.0,
+    "starting_balance": 100.0,
+    "wins": 0,
+    "losses": 0,
+    "total_pnl": 0.0
+  },
+  "gpt-4o": {
+    "balance": 100.0,
+    "starting_balance": 100.0,
+    "wins": 0,
+    "losses": 0,
+    "total_pnl": 0.0
+  },
+  "human": {
+    "balance": 100.0,
+    "starting_balance": 100.0,
+    "wins": 0,
+    "losses": 0,
+    "total_pnl": 0.0
+  }
+}

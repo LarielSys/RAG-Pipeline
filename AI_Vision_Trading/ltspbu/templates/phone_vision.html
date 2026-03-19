@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Vision - Phone Camera</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .camera-container {
+            position: relative;
+            width: 100%;
+            height: 50vh;
+            background: #1a1a1a;
+            overflow: hidden;
+        }
+        
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        #canvas {
+            display: none;
+        }
+        
+        .overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            height: 60%;
+            border: 3px solid rgba(102, 126, 234, 0.6);
+            border-radius: 20px;
+            pointer-events: none;
+        }
+        
+        .controls {
+            padding: 20px;
+            background: #1a1a1a;
+        }
+        
+        .btn-capture {
+            width: 100%;
+            padding: 18px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn-capture:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-capture:disabled {
+            background: #555;
+            box-shadow: none;
+        }
+        
+        .query-input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            font-size: 16px;
+            color: #fff;
+            background: #2a2a2a;
+            border: 2px solid #444;
+            border-radius: 8px;
+            outline: none;
+        }
+        
+        .query-input:focus {
+            border-color: #667eea;
+        }
+        
+        .status {
+            padding: 15px 20px;
+            text-align: center;
+            font-size: 14px;
+            background: #2a2a2a;
+        }
+        
+        .status.analyzing {
+            background: #667eea;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .results {
+            padding: 20px;
+            background: #1a1a1a;
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+        
+        .result-card {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #667eea;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        
+        .result-card h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .error {
+            background: rgba(234, 102, 102, 0.2);
+            border-left-color: #ea6666;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔮 AI Vision</h1>
+        <p>Point camera at anything - AI + your documents</p>
+    </div>
+    
+    <div class="camera-container">
+        <video id="video" autoplay playsinline></video>
+        <div class="overlay"></div>
+        <canvas id="canvas"></canvas>
+    </div>
+    
+    <div class="status" id="status">
+        📷 Camera ready - Point at object or document
+    </div>
+    
+    <div class="controls">
+        <input 
+            type="text" 
+            id="queryInput" 
+            class="query-input" 
+            placeholder="Ask something (or leave blank for general analysis)"
+            value="What am I looking at?"
+        >
+        <button id="captureBtn" class="btn-capture">
+            📸 Capture & Analyze
+        </button>
+        <button id="autoBtn" class="btn-auto" style="margin-top: 10px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            🎬 Start Auto-Capture
+        </button>
+        <div id="autoStatus" style="text-align: center; margin-top: 8px; font-size: 0.9em; color: #999;"></div>
+    </div>
+    
+    <div class="results" id="results"></div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const autoBtn = document.getElementById('autoBtn');
+        const queryInput = document.getElementById('queryInput');
+        const status = document.getElementById('status');
+        const results = document.getElementById('results');
+        const autoStatus = document.getElementById('autoStatus');
+        
+        let stream = null;
+        let autoCapture = false;
+        let autoCaptureInterval = null;
+        let frameCount = 0;
+        
+        // Start camera
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment', // Use back camera
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    } 
+                });
+                video.srcObject = stream;
+                updateStatus('📷 Camera ready - Point at object or document', false);
+            } catch (error) {
+                updateStatus('❌ Camera access denied - Please enable camera', false);
+                console.error('Camera error:', error);
+            }
+        }
+        
+        function updateStatus(message, analyzing) {
+            status.textContent = message;
+            if (analyzing) {
+                status.classList.add('analyzing');
+            } else {
+                status.classList.remove('analyzing');
+            }
+        }
+        
+        function displayResult(analysis, hasRagContext, contentType) {
+            const resultCard = document.createElement('div');
+            resultCard.className = 'result-card';
+            
+            const timestamp = new Date().toLocaleTimeString();
+            
+            // Content type icons and colors
+            const typeInfo = {
+                'CANDLESTICK_CHART': { icon: '📊', label: 'Trading Chart', color: '#4CAF50' },
+                'TECHNICAL_DIAGRAM': { icon: '🔧', label: 'Technical Diagram', color: '#2196F3' },
+                'DOCUMENT': { icon: '📄', label: 'Document', color: '#FF9800' },
+                'COMPONENT': { icon: '🔩', label: 'Component', color: '#9C27B0' },
+                'PERSON': { icon: '👤', label: 'Person', color: '#F44336' },
+                'OTHER': { icon: '🔍', label: 'General', color: '#607D8B' }
+            };
+            
+            const typeData = typeInfo[contentType] || typeInfo['OTHER'];
+            
+            resultCard.innerHTML = `
+                <h3>🤖 AI Analysis</h3>
+                <p>${analysis.replace(/\n/g, '<br>')}</p>
+                <span class="badge">${timestamp}</span>
+                <span class="badge" style="background: ${typeData.color};">${typeData.icon} ${typeData.label}</span>
+                ${hasRagContext ? '<span class="badge">📚 With document context</span>' : ''}
+            `;
+            
+            results.insertBefore(resultCard, results.firstChild);
+        }
+        
+        function displayError(error) {
+            const errorCard = document.createElement('div');
+            errorCard.className = 'result-card error';
+            errorCard.innerHTML = `
+                <h3>❌ Error</h3>
+                <p>${error}</p>
+            `;
+            results.insertBefore(errorCard, results.firstChild);
+        }
+        
+        // Toggle auto-capture mode
+        autoBtn.addEventListener('click', () => {
+            autoCapture = !autoCapture;
+            
+            if (autoCapture) {
+                autoBtn.textContent = '⏸️ Stop Auto-Capture';
+                autoBtn.style.background = 'linear-gradient(135deg, #ea6666 0%, #d94f4f 100%)';
+                captureBtn.disabled = true;
+                frameCount = 0;
+                startAutoCapture();
+            } else {
+                autoBtn.textContent = '🎬 Start Auto-Capture';
+                autoBtn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                captureBtn.disabled = false;
+                stopAutoCapture();
+            }
+        });
+        
+        function startAutoCapture() {
+            updateAutoStatus(`Auto-capture running - Frame #${++frameCount}`);
+            captureAndAnalyze();
+            
+            autoCaptureInterval = setInterval(() => {
+                updateAutoStatus(`Auto-capture running - Frame #${++frameCount}`);
+                captureAndAnalyze();
+            }, 3000); // Capture every 3 seconds
+        }
+        
+        function stopAutoCapture() {
+            if (autoCaptureInterval) {
+                clearInterval(autoCaptureInterval);
+                autoCaptureInterval = null;
+            }
+            updateAutoStatus('');
+        }
+        
+        function updateAutoStatus(message) {
+            autoStatus.textContent = message;
+        }
+        
+        async function captureAndAnalyze() {
+            if (!stream) {
+                updateStatus('❌ Camera not ready', false);
+                return;
+            }
+            
+            if (!autoCapture) {
+                updateStatus('🔍 Analyzing image...', true);
+            }
+            
+            // Capture frame
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            // Convert to base64
+            const imageData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            // Send to server
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        image: imageData,
+                        query: queryInput.value || 'What am I looking at?'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayResult(data.analysis, data.has_rag_context, data.content_type);
+                    if (!autoCapture) {
+                        updateStatus('✅ Analysis complete', false);
+                    }
+                } else {
+                    displayError(data.error);
+                    if (!autoCapture) {
+                        updateStatus('❌ Analysis failed', false);
+                    }
+                }
+            } catch (error) {
+                displayError(error.message);
+                if (!autoCapture) {
+                    updateStatus('❌ Connection error', false);
+                }
+            }
+        }
+        
+        // Manual capture button
+        captureBtn.addEventListener('click', async () => {
+            captureBtn.disabled = true;
+            await captureAndAnalyze();
+            captureBtn.disabled = false;
+        });
+        
+        // Initialize camera on load
+        startCamera();
+    </script>
+</body>
+</html>

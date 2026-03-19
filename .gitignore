@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Backup files
+backup_*/
+*.backup_*
+fix_*.py
+add_*.py
+remove_*.py
+integrate_*.py
+
+# PDFs (large files)
+*.pdf
+
+# Database and Vector Store
+chroma_db/
+vector_store/
+*.db
+*.sqlite
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Test/Extraction artifacts
+test_extraction/
+story_extract/
+extracted_chunks*.json
+operator_manual_extraction/
+
+# Logs
+*.log

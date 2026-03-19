@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Puter AI Bridge</title>
+    <script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+    <h2>Puter AI Bridge for V2</h2>
+    <div id="status">Initializing...</div>
+    <div id="response"></div>
+
+    <script>
+        // Initialize Puter when ready
+        window.addEventListener('DOMContentLoaded', async () => {
+            const statusDiv = document.getElementById('status');
+            const responseDiv = document.getElementById('response');
+            
+            statusDiv.textContent = 'Puter.js loaded, waiting for requests...';
+            
+            // Listen for messages from Python backend
+            window.analyzeTradingChart = async function(imageBase64, prompt, model = 'gpt-5') {
+                try {
+                    statusDiv.textContent = 'Analyzing chart...';
+                    
+                    const result = await puter.ai.chat({
+                        model: model,
+                        messages: [
+                            {
+                                role: 'user',
+                                content: [
+                                    { type: 'text', text: prompt },
+                                    {
+                                        type: 'image_url',
+                                        image_url: { url: `data:image/jpeg;base64,${imageBase64}` }
+                                    }
+                                ]
+                            }
+                        ]
+                    });
+                    
+                    statusDiv.textContent = 'Analysis complete!';
+                    responseDiv.textContent = JSON.stringify(result, null, 2);
+                    
+                    return result;
+                    
+                } catch (error) {
+                    statusDiv.textContent = 'Error: ' + error.message;
+                    return { error: error.message };
+                }
+            };
+            
+            window.sendChatMessage = async function(message, model = 'gpt-5-nano') {
+                try {
+                    const result = await puter.ai.chat({
+                        model: model,
+                        messages: [
+                            { role: 'user', content: message }
+                        ]
+                    });
+                    
+                    return result;
+                    
+                } catch (error) {
+                    return { error: error.message };
+                }
+            };
+            
+            // Signal ready
+            document.title = 'Puter AI Bridge - Ready';
+        });
+    </script>
+</body>
+</html>

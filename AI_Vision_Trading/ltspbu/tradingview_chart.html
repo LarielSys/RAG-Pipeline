@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0; 
+            background: #131722; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+        }
+        #chart { 
+            width: 100vw; 
+            height: 100vh; 
+        }
+    </style>
+</head>
+<body>
+    <div id="chart"></div>
+    <script>
+        // Create chart
+        const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            layout: {
+                background: { color: '#131722' },
+                textColor: '#d1d4dc',
+            },
+            grid: {
+                vertLines: { color: '#1e222d' },
+                horzLines: { color: '#1e222d' },
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+            },
+            rightPriceScale: {
+                borderColor: '#2b2b43',
+            },
+            timeScale: {
+                borderColor: '#2b2b43',
+                timeVisible: true,
+                secondsVisible: false,
+            },
+        });
+
+        // Create candlestick series
+        const candlestickSeries = chart.addCandlestickSeries({
+            upColor: '#26a69a',
+            downColor: '#ef5350',
+            borderVisible: false,
+            wickUpColor: '#26a69a',
+            wickDownColor: '#ef5350',
+        });
+
+        // Volume series
+        const volumeSeries = chart.addHistogramSeries({
+            color: '#26a69a',
+            priceFormat: { type: 'volume' },
+            priceScaleId: '',
+            scaleMargins: { top: 0.8, bottom: 0 },
+        });
+
+        // Lines for positions (entry, stop, target)
+        let entryLine = null;
+        let stopLine = null;
+        let targetLine = null;
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            chart.applyOptions({
+                width: window.innerWidth,
+                height: window.innerHeight
+            });
+        });
+
+        // Poll for data from Python app
+        let lastDataHash = '';
+        
+        async function updateChartData() {
+            try {
+                // Fetch latest candle data
+                const response = await fetch('/chart_data.json');
+                const data = await response.json();
+                
+                // Check if data changed
+                const dataHash = JSON.stringify(data);
+                if (dataHash !== lastDataHash) {
+                    lastDataHash = dataHash;
+                    
+                    // Update candles
+                    if (data.candles && data.candles.length > 0) {
+                        candlestickSeries.setData(data.candles);
+                        volumeSeries.setData(data.volumes || []);
+                        chart.timeScale().fitContent();
+                    }
+                    
+                    // Update position lines
+                    if (data.position) {
+                        drawPositionLines(data.position.entry, data.position.stop, data.position.target);
+                    } else {
+                        clearLines();
+                    }
+                }
+            } catch (e) {
+                // Data file might not exist yet
+            }
+        }
+        
+        // Helper function to draw position lines
+        function drawPositionLines(entry, stop, target) {
+            // Remove old lines
+            if (entryLine) candlestickSeries.removePriceLine(entryLine);
+            if (stopLine) candlestickSeries.removePriceLine(stopLine);
+            if (targetLine) candlestickSeries.removePriceLine(targetLine);
+
+            // Draw entry line
+            if (entry) {
+                entryLine = candlestickSeries.createPriceLine({
+                    price: entry,
+                    color: '#2196f3',
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Solid,
+                    axisLabelVisible: true,
+                    title: 'Entry',
+                });
+            }
+
+            // Draw stop line
+            if (stop) {
+                stopLine = candlestickSeries.createPriceLine({
+                    price: stop,
+                    color: '#ef5350',
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Dashed,
+                    axisLabelVisible: true,
+                    title: 'Stop',
+                });
+            }
+
+            // Draw target line
+            if (target) {
+                targetLine = candlestickSeries.createPriceLine({
+                    price: target,
+                    color: '#26a69a',
+                    lineWidth: 2,
+                    lineStyle: LightweightCharts.LineStyle.Dashed,
+                    axisLabelVisible: true,
+                    title: 'Target',
+                });
+            }
+        }
+        
+        // Helper to clear all lines
+        function clearLines() {
+            if (entryLine) candlestickSeries.removePriceLine(entryLine);
+            if (stopLine) candlestickSeries.removePriceLine(stopLine);
+            if (targetLine) candlestickSeries.removePriceLine(targetLine);
+            entryLine = null;
+            stopLine = null;
+            targetLine = null;
+        }
+
+        // Poll every second
+        setInterval(updateChartData, 1000);
+        
+        // Initial load
+        updateChartData();
+        
+        console.log("TradingView Chart Ready");
+    </script>
+</body>
+</html>
